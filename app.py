@@ -99,6 +99,14 @@ def init_db():
         c.execute('ALTER TABLE albums ADD COLUMN scan_sig TEXT')
     except sqlite3.OperationalError:
         pass  # Column already exists
+
+    # Disc-2+ folders folded into another album keep their row (so incremental
+    # scans recognise them as unchanged) but point at the album they merged into
+    # and are hidden from album lists.
+    try:
+        c.execute('ALTER TABLE albums ADD COLUMN merged_into INTEGER')
+    except sqlite3.OperationalError:
+        pass  # Column already exists
     
     c.execute('''CREATE TABLE IF NOT EXISTS tracks
                  (id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,6 +129,12 @@ def init_db():
 
     c.execute('''CREATE TABLE IF NOT EXISTS settings
                  (key TEXT PRIMARY KEY, value TEXT)''')
+
+    # Tracks the user has winnowed out of the holiday player. Keyed by file
+    # path, not track id: scans delete and re-insert track rows (a full scan
+    # rebuilds every id), but a file's path is stable.
+    c.execute('''CREATE TABLE IF NOT EXISTS holiday_excluded
+                 (path TEXT PRIMARY KEY)''')
 
     conn.commit()
     conn.close()
@@ -241,6 +255,13 @@ def _meta_of(audio):
         album = audio.info.album
     return album, album_artist, track_artist, genre, year
 
+def _duration_of(audio):
+    """Length in whole seconds from an opened mutagen file, or 0 if unknown."""
+    try:
+        return int(round(audio.info.length or 0))
+    except Exception:
+        return 0
+
 def _track_of(audio, path):
     """(title, track_number, disc_number) for one file. Falls back to filename."""
     title = None; track = 0; disc = 0
@@ -286,9 +307,21 @@ def consolidate_multidisc(c):
     """Merge albums that are really one multi-disc release split across folders
     (Disc 1 / Disc 2 / ...). Groups album rows by normalized (artist, album) and,
     when the members carry distinct non-zero disc numbers, folds them into the
-    lowest-disc album (repointing tracks, summing track_count). Deterministic and
-    idempotent, so it can run at the end of every scan. Returns count merged."""
-    rows = c.execute('SELECT id, artist, title FROM albums').fetchall()
+    lowest-disc album (repointing tracks). Folded rows are kept, marked with
+    merged_into, so the next incremental scan sees their folder as unchanged
+    instead of re-adding it. Deterministic and idempotent, so it runs at the end
+    of every scan. Returns the number of folders newly merged."""
+    # Heal: a folder whose primary album disappeared (its folder was removed)
+    # takes its tracks back and becomes a normal album again.
+    for aid, path in c.execute(
+            'SELECT id, path FROM albums WHERE merged_into IS NOT NULL '
+            'AND merged_into NOT IN (SELECT id FROM albums)').fetchall():
+        c.executemany('UPDATE tracks SET album_id=? WHERE id=?',
+                      [(aid, tid) for tid in _folder_track_ids(c, path)])
+        c.execute('UPDATE albums SET merged_into=NULL WHERE id=?', (aid,))
+
+    rows = c.execute('SELECT id, artist, title FROM albums '
+                     'WHERE merged_into IS NULL').fetchall()
     groups = defaultdict(list)
     for aid, artist, title in rows:
         groups[(_norm(artist), _norm(title))].append(aid)
@@ -312,11 +345,31 @@ def consolidate_multidisc(c):
             if aid == primary:
                 continue
             c.execute('UPDATE tracks SET album_id=? WHERE album_id=?', (primary, aid))
-            c.execute('DELETE FROM albums WHERE id=?', (aid,))
+            # Anything already folded into aid follows it to the new primary
+            c.execute('UPDATE albums SET merged_into=? WHERE merged_into=?', (primary, aid))
+            c.execute('UPDATE albums SET merged_into=?, track_count=0 WHERE id=?', (primary, aid))
             merged += 1
-        cnt = c.execute('SELECT COUNT(*) FROM tracks WHERE album_id=?', (primary,)).fetchone()[0]
-        c.execute('UPDATE albums SET track_count=? WHERE id=?', (cnt, primary))
+
+    # Keep counts right after merges, heals, and pruned disc folders.
+    c.execute('UPDATE albums SET track_count = '
+              '(SELECT COUNT(*) FROM tracks WHERE tracks.album_id = albums.id) '
+              'WHERE merged_into IS NULL')
     return merged
+
+
+def _folder_track_ids(c, folder):
+    """Ids of tracks whose file sits directly in `folder`. Used instead of
+    album_id where a folder's tracks may belong to a different (merged) album."""
+    prefix = folder.rstrip(os.sep) + os.sep
+    return [tid for tid, p in c.execute(
+                'SELECT id, path FROM tracks WHERE substr(path, 1, ?) = ?',
+                (len(prefix), prefix))
+            if os.path.dirname(p) == folder]
+
+
+def _delete_folder_tracks(c, folder):
+    c.executemany('DELETE FROM tracks WHERE id=?',
+                  [(tid,) for tid in _folder_track_ids(c, folder)])
 
 def fetch_art_online(artist, album):
     """Look up album art via the iTunes Search API. Returns base64 JPEG or None.
@@ -458,7 +511,8 @@ def scan_music_library(full=False):
                 title, tnum, disc = _track_of(audio, f)
                 metas.append({'album': alb, 'albumartist': aa, 'trackartist': ta,
                               'genre': gen, 'year': yr,
-                              'title': title, 'track': tnum, 'disc': disc, 'path': str(f)})
+                              'title': title, 'track': tnum, 'disc': disc, 'path': str(f),
+                              'duration': _duration_of(audio)})
             if not metas:
                 continue
 
@@ -485,11 +539,17 @@ def scan_music_library(full=False):
             if prior:
                 album_id = prior[0]
                 updated += 1
+                # merged_into is cleared so a changed disc folder is re-merged
+                # by consolidate_multidisc at the end of the scan.
                 c.execute('''UPDATE albums SET title=?, artist=?, genre=?, year=?,
-                            cover_art=?, track_count=?, scan_sig=? WHERE id=?''',
+                            cover_art=?, track_count=?, scan_sig=?, merged_into=NULL
+                            WHERE id=?''',
                          (album_title, artist, genre, year, cover_art, len(metas), signature, album_id))
-                # Drop stale tracks so removed/renamed files don't linger
-                c.execute('DELETE FROM tracks WHERE album_id=?', (album_id,))
+                # Drop this folder's stale tracks so removed/renamed files don't
+                # linger. By folder, not album_id: a primary album also holds
+                # its merged disc folders' tracks, and a merged folder's tracks
+                # live under its primary.
+                _delete_folder_tracks(c, album_path)
             else:
                 added += 1
                 c.execute('''INSERT INTO albums (title, artist, genre, year, path, cover_art, track_count, scan_sig)
@@ -499,9 +559,10 @@ def scan_music_library(full=False):
 
             # Add tracks (disc_number lets multi-disc albums order correctly)
             for m in metas:
-                c.execute('''INSERT OR REPLACE INTO tracks (album_id, track_number, disc_number, title, path)
-                            VALUES (?, ?, ?, ?, ?)''',
-                         (album_id, m['track'], m['disc'], m['title'], m['path']))
+                c.execute('''INSERT OR REPLACE INTO tracks
+                             (album_id, track_number, disc_number, title, path, duration)
+                            VALUES (?, ?, ?, ?, ?, ?)''',
+                         (album_id, m['track'], m['disc'], m['title'], m['path'], m['duration']))
 
             conn.commit()
 
@@ -513,7 +574,7 @@ def scan_music_library(full=False):
     removed = 0
     for path, (album_id, _sig) in existing.items():
         if path not in seen_paths:
-            c.execute('DELETE FROM tracks WHERE album_id=?', (album_id,))
+            _delete_folder_tracks(c, path)
             c.execute('DELETE FROM albums WHERE id=?', (album_id,))
             removed += 1
     conn.commit()
@@ -521,6 +582,24 @@ def scan_music_library(full=False):
     # Fold multi-disc releases that live in separate folders into one album
     merged = consolidate_multidisc(c)
     conn.commit()
+
+    # Tracks indexed before durations were recorded (or by an older version)
+    # have NULL duration; fill them in once. Unreadable files get 0 so they
+    # aren't retried every scan.
+    pending = c.execute('SELECT id, path FROM tracks WHERE duration IS NULL').fetchall()
+    if pending:
+        logger.info(f"Reading durations for {len(pending)} track(s)...")
+        for i, (tid, path) in enumerate(pending, 1):
+            try:
+                audio = File(path)
+                secs = _duration_of(audio) if audio is not None else 0
+            except Exception:
+                secs = 0
+            c.execute('UPDATE tracks SET duration=? WHERE id=?', (secs or 0, tid))
+            if i % 500 == 0:
+                conn.commit()
+        conn.commit()
+        logger.info("Durations filled in")
 
     conn.close()
     logger.info(
@@ -757,12 +836,12 @@ def get_albums():
     
     offset = (page - 1) * per_page
     c.execute(f'''SELECT id, title, artist, genre, year, track_count
-                  FROM albums ORDER BY {sort_column} COLLATE NOCASE
+                  FROM albums WHERE merged_into IS NULL ORDER BY {sort_column} COLLATE NOCASE
                   LIMIT ? OFFSET ?''', (per_page, offset))
     
     albums = [dict(row) for row in c.fetchall()]
     
-    c.execute('SELECT COUNT(*) FROM albums')
+    c.execute('SELECT COUNT(*) FROM albums WHERE merged_into IS NULL')
     total = c.fetchone()[0]
     
     conn.close()
@@ -834,8 +913,14 @@ def get_album_tracks(album_id):
     conn.close()
     return jsonify(tracks)
 
-def _add_album_tracks(sonos, album_id):
+def _add_album_tracks(sonos, album_id, keep=None):
     """Resolve an album in the Sonos library and append its tracks to the queue.
+
+    `keep` (optional) limits which tracks are appended: a list of
+    {'title', 'number'} dicts for the DB tracks to include. Sonos tracks are
+    matched by normalized title first (track numbers repeat across discs in
+    consolidated multi-disc albums), then by track number when Sonos's title
+    matches no DB track at all. None means the whole album, as before.
 
     Returns (tracks_added, error) where error is None on success or an
     (payload_dict, http_status) tuple describing why the album couldn't be added.
@@ -891,6 +976,38 @@ def _add_album_tracks(sonos, album_id):
 
     logger.info(f"browse() returned {len(tracks)} track(s): {_brief(tracks)}")
 
+    # Sonos sometimes indexes one album as several same-named, same-id album
+    # entries (seen when per-track album tags differ subtly), and browsing any
+    # of them yields only a single track. When browse comes up short against
+    # our DB, find each missing song by a track search and keep the hit whose
+    # album and artist match.
+    conn = sqlite3.connect(config['database_path'])
+    db_titles = [r[0] for r in conn.execute(
+        'SELECT title FROM tracks WHERE album_id = ?', (album_id,))]
+    conn.close()
+    if len(tracks) < len(db_titles):
+        have = {_norm(getattr(t, 'title', '')) for t in tracks}
+        wanted = {_norm(k.get('title')) for k in keep} if keep is not None else None
+        missing = [t for t in db_titles
+                   if _norm(t) not in have and (wanted is None or _norm(t) in wanted)]
+        found = 0
+        for title in missing:
+            try:
+                hits = list(sonos.music_library.get_tracks(search_term=title))
+            except Exception as e:
+                logger.warning(f"Track search failed for '{title}': {e}")
+                continue
+            for h in hits:
+                if (_norm(getattr(h, 'title', '')) == _norm(title)
+                        and _norm(getattr(h, 'album', '')) == _norm(album_item.title)
+                        and (not artist or _names_match(artist, getattr(h, 'creator', '')))):
+                    tracks.append(h)
+                    have.add(_norm(title))
+                    found += 1
+                    break
+        logger.info(f"browse() was short ({len(tracks) - found}/{len(db_titles)}); "
+                    f"track search recovered {found} of {len(missing)} missing")
+
     # Sort by track number so we always append in play order, regardless of
     # what order Sonos's library index returns (which for compilations and
     # sparsely-tagged albums is not guaranteed to be track-number order).
@@ -905,6 +1022,23 @@ def _add_album_tracks(sonos, album_id):
 
     tracks.sort(key=_sort_key)
     logger.info(f"After track-number sort:      {_brief(tracks)}")
+
+    if keep is not None:
+        keep_titles = {_norm(k.get('title')) for k in keep}
+        keep_numbers = {k.get('number') for k in keep if k.get('number')}
+        all_titles = {_norm(t) for t in db_titles}
+
+        def _kept(t):
+            nt = _norm(getattr(t, 'title', ''))
+            if nt in all_titles:
+                return nt in keep_titles
+            try:
+                return int(getattr(t, 'original_track_number', None)) in keep_numbers
+            except (TypeError, ValueError):
+                return False
+
+        tracks = [t for t in tracks if _kept(t)]
+        logger.info(f"After keep filter ({len(keep)} wanted): {_brief(tracks)}")
 
     tracks_added = 0
     for track in tracks:
@@ -1401,7 +1535,7 @@ def backfill_art():
     conn = sqlite3.connect(config['database_path'], timeout=30)
     conn.execute('PRAGMA busy_timeout=30000')
     c = conn.cursor()
-    rows = c.execute('SELECT id, artist, title, path FROM albums WHERE cover_art IS NULL').fetchall()
+    rows = c.execute('SELECT id, artist, title, path FROM albums WHERE cover_art IS NULL AND merged_into IS NULL').fetchall()
     logger.info(f"Backfilling art for {len(rows)} album(s) with no cover")
     filled = 0
     for album_id, artist, title, path in rows:
@@ -1419,6 +1553,191 @@ def backfill_art():
     conn.close()
     logger.info(f"Backfill complete: {filled}/{len(rows)} filled")
     return {'filled': filled, 'total': len(rows)}
+
+# ── Holiday player ────────────────────────────────────────────────────────
+# A separate, track-based page (/holiday) layered on the album library: every
+# album that looks like holiday music is a candidate, and the user winnows out
+# individual tracks or whole albums. Exclusions persist in holiday_excluded.
+
+# Genre is matched loosely ("Christmas / Holiday"), album titles more strictly:
+# "holiday" alone in a title or artist would pull in Billie Holiday et al.
+HOLIDAY_GENRE_RE = re.compile(r'\b(christmas|xmas|holiday|holidays|noel|yule|hanukkah|navidad)\b', re.I)
+HOLIDAY_TITLE_RE = re.compile(r'\b(christmas|xmas|no[eë]l|yule|yuletide|hanukkah|navidad)\b', re.I)
+# Single songs on otherwise non-holiday albums, matched by song title. Kept
+# strict: bare "snow" or "santa" would pull in "Snow Queen" and "Santa Fe".
+HOLIDAY_SONG_RE = re.compile(
+    r'\b(christmas|xmas|santa claus|sleigh|jingle|no[eë]l|mistletoe|reindeer|'
+    r'yule|yuletide|hanukkah|navidad)\b', re.I)
+
+_holiday_play_lock = threading.Lock()
+_holiday_play_gen = [0]  # bumped per Play so a stale background fill stops
+
+
+def _holiday_albums(c):
+    """Candidate albums (dict rows) in artist/title order."""
+    c.execute('SELECT id, title, artist, genre, year, track_count FROM albums '
+              'WHERE merged_into IS NULL ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE')
+    return [dict(r) for r in c.fetchall()
+            if HOLIDAY_GENRE_RE.search(r['genre'] or '')
+            or HOLIDAY_TITLE_RE.search(r['title'] or '')]
+
+
+def _holiday_library(kept_only=False):
+    """Candidate albums with their tracks nested, each flagged `excluded`."""
+    conn = sqlite3.connect(config['database_path'])
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    albums = _holiday_albums(c)
+    excluded = {r[0] for r in c.execute('SELECT path FROM holiday_excluded')}
+    by_id = {a['id']: a for a in albums}
+    for a in albums:
+        a['tracks'] = []
+    if by_id:
+        ph = ','.join('?' * len(by_id))
+        c.execute(f'SELECT id, album_id, track_number, disc_number, title, path, duration '
+                  f'FROM tracks WHERE album_id IN ({ph}) '
+                  f'ORDER BY disc_number, track_number', list(by_id))
+        for r in c.fetchall():
+            t = dict(r)
+            t['excluded'] = t['path'] in excluded
+            if kept_only and t['excluded']:
+                continue
+            by_id[t['album_id']]['tracks'].append(t)
+
+    # Holiday songs on other albums: each source album becomes a `stray`
+    # candidate listing only its matching songs, so Sonos play (which works per
+    # album with a keep-list) handles them with no special casing.
+    c.execute('SELECT t.id, t.album_id, t.track_number, t.disc_number, t.title, t.path, t.duration, '
+              'a.title AS album_title, a.artist, a.genre, a.year, a.track_count '
+              'FROM tracks t JOIN albums a ON a.id = t.album_id '
+              'ORDER BY a.artist COLLATE NOCASE, a.title COLLATE NOCASE, '
+              't.disc_number, t.track_number')
+    strays = {}
+    for r in c.fetchall():
+        if r['album_id'] in by_id or not HOLIDAY_SONG_RE.search(r['title'] or ''):
+            continue
+        a = strays.get(r['album_id'])
+        if a is None:
+            a = strays[r['album_id']] = {
+                'id': r['album_id'], 'title': r['album_title'], 'artist': r['artist'],
+                'genre': r['genre'], 'year': r['year'], 'track_count': r['track_count'],
+                'stray': True, 'tracks': []}
+        t = {k: r[k] for k in ('id', 'album_id', 'track_number', 'disc_number', 'title', 'path', 'duration')}
+        t['excluded'] = t['path'] in excluded
+        if kept_only and t['excluded']:
+            continue
+        a['tracks'].append(t)
+    albums += list(strays.values())
+    conn.close()
+    if kept_only:
+        albums = [a for a in albums if a['tracks']]
+    return albums
+
+
+@app.route('/holiday')
+def holiday_page():
+    return render_template('holiday.html', version=APP_VERSION)
+
+
+@app.route('/api/holiday')
+def holiday_list():
+    albums = _holiday_library()
+    total = sum(len(a['tracks']) for a in albums)
+    kept = sum(1 for a in albums for t in a['tracks'] if not t['excluded'])
+    return jsonify({'albums': albums, 'total_tracks': total, 'kept_tracks': kept})
+
+
+@app.route('/api/holiday/exclude', methods=['POST'])
+def holiday_exclude():
+    """Body: {"paths": [...], "excluded": true|false}. Bulk so an album's
+    checkbox is one request."""
+    data = request.get_json(silent=True) or {}
+    paths = [p for p in (data.get('paths') or []) if isinstance(p, str) and p]
+    excluded = bool(data.get('excluded', True))
+    conn = sqlite3.connect(config['database_path'])
+    c = conn.cursor()
+    if excluded:
+        c.executemany('INSERT OR IGNORE INTO holiday_excluded (path) VALUES (?)',
+                      [(p,) for p in paths])
+    else:
+        c.executemany('DELETE FROM holiday_excluded WHERE path = ?',
+                      [(p,) for p in paths])
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True, 'count': len(paths)})
+
+
+@app.route('/api/holiday/play', methods=['POST'])
+def holiday_play():
+    """Replace the Sonos queue with the kept holiday tracks and start playing.
+
+    Like album Play this is authoritative (stop + clear). Resolving each album in
+    the Sonos library costs a search + browse, so we queue the first album,
+    start playback, and append the rest from a background thread.
+    """
+    import random
+    shuffle = bool((request.get_json(silent=True) or {}).get('shuffle', True))
+    albums = _holiday_library(kept_only=True)
+    if not albums:
+        return jsonify({'error': 'No holiday tracks selected'}), 400
+    if shuffle:
+        random.shuffle(albums)
+
+    sonos = get_sonos_controller()
+    if not sonos:
+        return jsonify({'error': 'Cannot connect to Sonos'}), 500
+
+    def _keep(a):
+        return [{'title': t['title'], 'number': t['track_number']} for t in a['tracks']]
+
+    with _holiday_play_lock:
+        _holiday_play_gen[0] += 1
+        gen = _holiday_play_gen[0]
+        try:
+            sonos.stop()
+            sonos.clear_queue()
+            sonos.play_mode = 'SHUFFLE_NOREPEAT' if shuffle else 'NORMAL'
+            # Queue albums until one actually lands (the first may not be
+            # indexed by Sonos), then start playing.
+            started_at = 0
+            for i, a in enumerate(albums):
+                n, error = _add_album_tracks(sonos, a['id'], keep=_keep(a))
+                if error:
+                    logger.warning(f"Holiday: could not add album {a['id']} ({a['title']}): {error[0]}")
+                if n:
+                    started_at = i + 1
+                    sonos.play_from_queue(random.randrange(n) if shuffle else 0)
+                    break
+            else:
+                return jsonify({'error': 'None of the selected albums were found in the Sonos library'}), 404
+        except Exception as e:
+            logger.error(f"Holiday play failed: {e}", exc_info=True)
+            return jsonify({'error': str(e)}), 500
+
+    rest = albums[started_at:]
+
+    def _fill():
+        added = 0
+        for a in rest:
+            if _holiday_play_gen[0] != gen:
+                logger.info("Holiday: newer Play started; stopping background fill")
+                return
+            try:
+                with _holiday_play_lock:
+                    if _holiday_play_gen[0] != gen:
+                        return
+                    n, error = _add_album_tracks(sonos, a['id'], keep=_keep(a))
+                added += n
+                if error:
+                    logger.warning(f"Holiday: could not add album {a['id']} ({a['title']}): {error[0]}")
+            except Exception as e:
+                logger.error(f"Holiday: error adding album {a['id']}: {e}", exc_info=True)
+        logger.info(f"Holiday: background fill added {added} track(s) from {len(rest)} album(s)")
+
+    if rest:
+        threading.Thread(target=_fill, daemon=True).start()
+    return jsonify({'success': True, 'albums': len(albums), 'pending_albums': len(rest)})
+
 
 @app.route('/stream/<int:track_id>')
 def stream_track(track_id):

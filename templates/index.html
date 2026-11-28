@@ -601,6 +601,10 @@
             flex-shrink: 0;
         }
         .icon-btn:hover { color: var(--text); border-color: var(--surface-3); background: var(--surface-2); }
+        /* Forest green tree so the holiday link stands out from the grey icons */
+        .icon-btn.holiday-link { color: #3c9a5f; border-color: rgba(60,154,95,0.35); }
+        .icon-btn.holiday-link:hover { color: #52b876; border-color: rgba(82,184,118,0.6); background: rgba(60,154,95,0.12); }
+        .icon-btn.holiday-link svg { fill: rgba(60,154,95,0.25); }
         .icon-btn.spinning svg { animation: iconSpin 1.1s linear infinite; }
         @keyframes iconSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
@@ -1329,6 +1333,12 @@
                     <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
                 </svg>
             </button>
+            <a class="icon-btn holiday-link" href="/holiday" title="Holiday mix" aria-label="Holiday mix">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2l5 7h-3l4 6h-3l3 5H6l3-5H6l4-6H7z"/>
+                    <line x1="12" y1="20" x2="12" y2="23"/>
+                </svg>
+            </a>
             <span class="search-results" id="searchResults"></span>
         </div>
 

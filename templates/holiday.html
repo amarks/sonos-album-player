@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Holiday Mix</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#0b1a14">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='14' r='8' fill='%23c8323c'/%3E%3Crect x='10' y='3' width='4' height='4' rx='1' fill='%23e2b85c'/%3E%3C/svg%3E">
+    <style>
+        :root {
+            --bg: #0b1a14;            /* evergreen night */
+            --bg-2: #10241b;
+            --surface: #15291f;
+            --surface-2: #1d3529;
+            --surface-3: #284434;
+            --border: rgba(244, 233, 210, 0.09);
+            --text: #f6eedd;          /* warm cream */
+            --text-2: #b9b39f;
+            --text-3: #7d8070;
+            --red: #d33f49;           /* cranberry */
+            --red-hover: #e04c56;
+            --red-weak: rgba(211, 63, 73, 0.16);
+            --gold: #e2b85c;
+            --gold-weak: rgba(226, 184, 92, 0.16);
+            --gold-border: rgba(226, 184, 92, 0.5);
+            --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 6px 18px rgba(0,0,0,0.28);
+            --safe-b: env(safe-area-inset-bottom, 0px);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(1200px 600px at 85% -10%, rgba(211,63,73,0.10), transparent 60%),
+                radial-gradient(900px 500px at -10% 10%, rgba(226,184,92,0.07), transparent 60%),
+                linear-gradient(180deg, var(--bg-2), var(--bg) 40%);
+            background-color: var(--bg);
+            background-attachment: fixed;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── Snowfall: two tiled layers of soft dots drifting at different speeds ── */
+        .snow, .snow::after {
+            position: fixed; inset: -200px 0 0 0; pointer-events: none; z-index: 0;
+            background-image:
+                radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,0.55), transparent 60%),
+                radial-gradient(1.5px 1.5px at 90px 120px, rgba(255,255,255,0.45), transparent 60%),
+                radial-gradient(2.5px 2.5px at 160px 60px, rgba(255,255,255,0.35), transparent 60%),
+                radial-gradient(1.5px 1.5px at 210px 180px, rgba(255,255,255,0.5), transparent 60%),
+                radial-gradient(2px 2px at 60px 200px, rgba(255,255,255,0.3), transparent 60%);
+            background-size: 240px 240px;
+            animation: snow 22s linear infinite;
+            opacity: 0.55;
+        }
+        .snow::after {
+            content: ''; inset: 0;
+            background-size: 380px 380px;
+            animation-duration: 38s;
+            opacity: 0.6;
+            filter: blur(0.6px);
+        }
+        @keyframes snow {
+            from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+            to   { background-position: 30px 240px, -20px 240px, 15px 240px, -10px 240px, 25px 240px; }
+        }
+        .snow::after { animation-name: snow2; }
+        @keyframes snow2 {
+            from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+            to   { background-position: -40px 380px, 20px 380px, -15px 380px, 35px 380px, -25px 380px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .snow, .snow::after { animation: none; }
+        }
+
+        .page {
+            position: relative; z-index: 1;
+            max-width: 980px; margin: 0 auto;
+            padding: 28px 20px calc(160px + var(--safe-b));
+        }
+
+        /* ── Header ── */
+        .top { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+        .back {
+            color: var(--text-2); text-decoration: none; font-size: 14px;
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+            transition: color .15s, border-color .15s;
+        }
+        .back:hover { color: var(--text); border-color: var(--gold-border); }
+        .spacer { flex: 1; }
+        .speaker {
+            appearance: none; -webkit-appearance: none;
+            background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23b9b39f'/%3E%3C/svg%3E") no-repeat right 12px center;
+            color: var(--text); font: inherit; font-size: 14px;
+            border: 1px solid var(--border); border-radius: 999px;
+            padding: 7px 32px 7px 14px; max-width: 220px; cursor: pointer;
+        }
+        .speaker:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+        .hero { display: flex; align-items: flex-end; gap: 22px; margin-bottom: 26px; flex-wrap: wrap; }
+        .ornament { width: 64px; height: 76px; flex: none; filter: drop-shadow(0 6px 14px rgba(211,63,73,0.35)); }
+        .ornament .swing { transform-origin: 32px 4px; animation: swing 5s ease-in-out infinite; }
+        @keyframes swing { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+        @media (prefers-reduced-motion: reduce) { .ornament .swing { animation: none; } }
+        .hero-text { flex: 1; min-width: 220px; }
+        .hero h1 {
+            font-family: 'Fraunces', Georgia, serif; font-weight: 700;
+            font-size: clamp(34px, 6vw, 52px); line-height: 1; letter-spacing: -0.01em;
+        }
+        .hero h1 em { font-style: normal; color: var(--gold); }
+        .count { margin-top: 10px; color: var(--text-2); font-size: 15px; }
+        .count b { color: var(--text); font-weight: 600; }
+        .play-mix {
+            display: inline-flex; align-items: center; gap: 10px;
+            background: var(--gold); color: #1c1407; border: 0; cursor: pointer;
+            font: inherit; font-weight: 600; font-size: 16px;
+            padding: 12px 26px; border-radius: 999px;
+            box-shadow: 0 6px 18px rgba(226,184,92,0.22);
+            transition: background .15s, transform .1s;
+        }
+        .play-mix:hover { background: #ecc56f; }
+        .play-mix:active { transform: scale(0.98); }
+        .play-mix:disabled { opacity: .6; cursor: progress; }
+        .play-mix svg { width: 16px; height: 16px; }
+
+        /* ── Tools row ── */
+        .tools { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        .search-wrap { position: relative; flex: 1; min-width: 200px; }
+        .search {
+            width: 100%; font: inherit; font-size: 15px; color: var(--text);
+            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            padding: 10px 36px 10px 14px;
+        }
+        .search::placeholder { color: var(--text-3); }
+        .search:focus { outline: none; border-color: var(--gold-border); box-shadow: 0 0 0 3px var(--gold-weak); }
+        .search-clear {
+            position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+            background: none; border: 0; color: var(--text-3); font-size: 20px; cursor: pointer;
+            width: 28px; height: 28px; border-radius: 50%; display: none;
+        }
+        .search-clear.show { display: block; }
+        .search-clear:hover { color: var(--text); }
+        .chip {
+            font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer;
+            background: transparent; border: 1px solid var(--border); border-radius: 999px;
+            padding: 8px 14px; white-space: nowrap;
+        }
+        .chip:hover { color: var(--text); border-color: var(--gold-border); }
+        .chip.on { color: var(--bg); background: var(--gold); border-color: var(--gold); }
+
+        /* ── Album list ── */
+        .albums { display: flex; flex-direction: column; gap: 10px; }
+        .album {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+            box-shadow: var(--shadow); overflow: hidden;
+            transition: opacity .2s, border-color .2s;
+        }
+        .album.none-kept { opacity: 0.5; }
+        .album.open { border-color: rgba(226,184,92,0.22); }
+        .album-head { display: flex; align-items: center; gap: 14px; padding: 10px 12px; cursor: pointer; }
+        .album-head:hover { background: rgba(255,255,255,0.02); }
+        .art {
+            width: 56px; height: 56px; border-radius: 8px; flex: none; object-fit: cover;
+            background: var(--surface-3) center/60% no-repeat
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.4 5.6L20 8l-4.4 3.9L17 18l-5-3-5 3 1.4-6.1L4 8l5.6-.4z' fill='%23e2b85c' opacity='.5'/%3E%3C/svg%3E");
+        }
+        .album-meta { flex: 1; min-width: 0; }
+        .album-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .album-artist { color: var(--text-2); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kept-badge { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .kept-badge.partial { color: var(--gold); }
+        .chev { width: 18px; height: 18px; color: var(--text-3); transition: transform .2s; flex: none; }
+        .album.open .chev { transform: rotate(90deg); }
+
+        /* Custom checkbox: gold check on deep green, red-ribbon dash when partial */
+        .cb { position: relative; width: 22px; height: 22px; flex: none; }
+        .cb input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; z-index: 1; }
+        .cb span {
+            position: absolute; inset: 0; border-radius: 6px;
+            border: 1.5px solid var(--text-3); background: transparent;
+            transition: background .15s, border-color .15s;
+        }
+        .cb input:checked + span { background: var(--gold); border-color: var(--gold); }
+        .cb input:checked + span::after {
+            content: ''; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px;
+            border: solid var(--bg); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+        }
+        .cb input:indeterminate + span { background: var(--red-weak); border-color: var(--red); }
+        .cb input:indeterminate + span::after {
+            content: ''; position: absolute; left: 5px; right: 5px; top: 9px; height: 2.5px;
+            background: var(--red); border-radius: 2px;
+        }
+        .cb input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+        .tracks { display: none; border-top: 1px solid var(--border); padding: 4px 0 6px; }
+        .album.open .tracks { display: block; }
+        .track {
+            display: flex; align-items: center; gap: 12px;
+            padding: 7px 14px 7px 82px; font-size: 14px; cursor: pointer;
+        }
+        .track:hover { background: rgba(255,255,255,0.025); }
+        .track .num { width: 28px; color: var(--text-3); font-variant-numeric: tabular-nums; font-size: 12px; text-align: right; flex: none; }
+        .track .ttl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .track.off .ttl { color: var(--text-3); text-decoration: line-through; text-decoration-color: rgba(211,63,73,0.6); }
+        .track.now .ttl { color: var(--gold); }
+        .track .cb { width: 20px; height: 20px; }
+        .track .cb input:checked + span::after { left: 6px; top: 2px; }
+        .track mark { background: var(--gold-weak); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+        .section-head {
+            font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 20px;
+            color: var(--text); margin: 22px 2px 2px; display: flex; align-items: center; gap: 12px;
+        }
+        .section-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold-border), transparent); }
+        .stray-list { padding: 4px 0; }
+        .stray-row { display: flex; align-items: center; gap: 14px; padding: 8px 12px; cursor: pointer; }
+        .stray-row + .stray-row { border-top: 1px solid var(--border); }
+        .stray-row:hover { background: rgba(255,255,255,0.025); }
+        .stray-row .art { width: 44px; height: 44px; }
+        .stray-row .album-meta { display: flex; flex-direction: column; }
+        .stray-row.off .ttl { color: var(--text-3); text-decoration: line-through; text-decoration-color: rgba(211,63,73,0.6); }
+        .stray-row.off .art { opacity: 0.45; }
+        .stray-row.now .ttl { color: var(--gold); }
+        .stray-row mark { background: var(--gold-weak); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+        .empty { text-align: center; color: var(--text-2); padding: 60px 20px; }
+        .empty h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 24px; color: var(--text); margin-bottom: 8px; }
+
+        .skeleton { height: 78px; border-radius: 14px; background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+        @keyframes shimmer { to { background-position: -200% 0; } }
+
+        /* ── Player bar ── */
+        .player {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+            background: rgba(13, 28, 21, 0.86);
+            backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);
+            border-top: 1px solid var(--border);
+            padding: 30px 20px calc(12px + var(--safe-b));  /* top room for the lights */
+        }
+        /* String of holiday lights draped along the top edge (drawn by drawLights) */
+        .lights {
+            position: absolute; left: 0; top: -4px; width: 100%; height: 32px;
+            pointer-events: none; overflow: visible;
+        }
+        .lights .wire { fill: none; stroke: #435a4a; stroke-width: 1.5; }
+        .lights .socket { fill: #34463a; }
+        .lights .bulb { animation: twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite; }
+        @keyframes twinkle {
+            0%, 100% { opacity: 1; }
+            45% { opacity: 0.72; }
+            55% { opacity: 0.62; }
+        }
+        @media (prefers-reduced-motion: reduce) { .lights .bulb { animation: none; } }
+        .player-inner { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
+        .np { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+        .np img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; background: var(--surface-3); visibility: hidden; }
+        .np-text { min-width: 0; }
+        .np-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .np-sub { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+        .transport { display: flex; align-items: center; gap: 6px; }
+        .tbtn {
+            width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+            background: transparent; color: var(--text-2);
+            display: grid; place-items: center; transition: color .15s, background .15s;
+        }
+        .tbtn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .tbtn svg { width: 18px; height: 18px; }
+        .tbtn.main { width: 46px; height: 46px; background: var(--text); color: var(--bg); }
+        .tbtn.main:hover { background: #fff; color: var(--bg); }
+        .tbtn.on { color: var(--gold); }
+        .vol { display: flex; align-items: center; gap: 8px; width: 150px; color: var(--text-3); }
+        .vol svg { width: 16px; height: 16px; flex: none; }
+        .vol input { width: 100%; accent-color: var(--gold); }
+
+        .toast {
+            position: fixed; left: 50%; bottom: calc(120px + var(--safe-b)); transform: translateX(-50%) translateY(10px);
+            background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+            padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20;
+            opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; box-shadow: var(--shadow);
+            max-width: calc(100vw - 32px);
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .toast.error { border-color: rgba(211,63,73,0.6); }
+
+        @media (max-width: 640px) {
+            .page { padding: 18px 16px calc(180px + var(--safe-b)); }
+            .hero { gap: 14px; }
+            .ornament { width: 48px; height: 58px; }
+            .play-mix { width: 100%; justify-content: center; }
+            .track { padding-left: 16px; }
+            .vol { display: none; }
+            .player { padding: 28px 16px calc(10px + var(--safe-b)); }
+            .tbtn { width: 36px; height: 36px; }
+            .art { width: 48px; height: 48px; }
+        }
+    </style>
+</head>
+<body>
+<div class="snow" aria-hidden="true"></div>
+
+<div class="page">
+    <div class="top">
+        <a class="back" href="/" title="Back to albums">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            Albums
+        </a>
+        <div class="spacer"></div>
+        <select class="speaker" id="speaker" aria-label="Play on" onchange="selectSpeaker(this.value)">
+            <option value="">Finding speakers…</option>
+        </select>
+    </div>
+
+    <div class="hero">
+        <svg class="ornament" viewBox="0 0 64 76" aria-hidden="true">
+            <g class="swing">
+                <line x1="32" y1="0" x2="32" y2="10" stroke="#b9b39f" stroke-width="1.2"/>
+                <rect x="25" y="9" width="14" height="9" rx="2" fill="#e2b85c"/>
+                <circle cx="32" cy="46" r="28" fill="#c8323c"/>
+                <path d="M6 42 Q32 52 58 42" stroke="#e2b85c" stroke-width="3" fill="none" opacity=".9"/>
+                <path d="M8 54 Q32 64 56 54" stroke="#e2b85c" stroke-width="1.6" fill="none" opacity=".6"/>
+                <ellipse cx="22" cy="34" rx="6" ry="9" fill="#fff" opacity=".18" transform="rotate(-25 22 34)"/>
+            </g>
+        </svg>
+        <div class="hero-text">
+            <h1>Holiday <em>Mix</em></h1>
+            <div class="count" id="count">Gathering the music…</div>
+        </div>
+        <button class="play-mix" id="playMix" onclick="playMix()">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+            <span>Play</span>
+        </button>
+    </div>
+
+    <div class="tools">
+        <div class="search-wrap">
+            <input class="search" id="search" type="text" placeholder="Find a song, album or artist…"
+                   oninput="onSearch()" onkeydown="if(event.key==='Escape'){clearSearch();this.blur();}">
+            <button class="search-clear" id="searchClear" onclick="clearSearch()" aria-label="Clear search">&times;</button>
+        </div>
+        <button class="chip" id="expandBtn" onclick="toggleAll()">Expand all</button>
+        <button class="chip" id="hideOffBtn" onclick="toggleHideOff()" title="Hide albums with nothing selected">Hide skipped</button>
+    </div>
+
+    <div class="albums" id="albums">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+</div>
+
+<div class="player">
+    <svg class="lights" id="lights" aria-hidden="true"></svg>
+    <div class="player-inner">
+        <div class="np">
+            <img id="npArt" alt="">
+            <div class="np-text">
+                <div class="np-title" id="npTitle"></div>
+                <div class="np-sub" id="npSub"></div>
+            </div>
+        </div>
+        <div class="transport">
+            <button class="tbtn on" id="shuffleBtn" onclick="toggleShuffle()" title="Shuffle" aria-label="Shuffle" aria-pressed="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+            <button class="tbtn" onclick="prevTrack()" title="Previous" aria-label="Previous">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+            </button>
+            <button class="tbtn main" id="ppBtn" onclick="togglePlay()" title="Play / pause (space)" aria-label="Play or pause"></button>
+            <button class="tbtn" onclick="nextTrack()" title="Next" aria-label="Next">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+            </button>
+        </div>
+        <div class="vol">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+            <input type="range" id="vol" min="0" max="100" value="30" aria-label="Volume" oninput="setVolume(this.value)">
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const ICON_PLAY  = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+    const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+
+    let albums = [];               // [{id,title,artist,tracks:[{id,title,track_number,disc_number,path,excluded}]}]
+    let openIds = new Set();
+    let hideOff = false;
+    let searchTerm = '';
+    let artCache = {};             // album id -> base64 (or '' when none)
+    let isLocal = false;
+    let isPlaying = false;
+    let shuffleOn = true;
+    let speakers = [];
+
+    // Local playback state
+    let audio = null, playlist = [], pos = -1, errorStreak = 0;
+    let nowTrackId = null;
+
+    const $ = id => document.getElementById(id);
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function artMime(b) {
+        if (!b) return 'image/jpeg';
+        if (b.startsWith('iVBOR')) return 'image/png';
+        if (b.startsWith('R0lGO')) return 'image/gif';
+        if (b.startsWith('UklGR')) return 'image/webp';
+        return 'image/jpeg';
+    }
+    const artSrc = b => b ? `data:${artMime(b)};base64,${b}` : '';
+    function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+    let toastTimer;
+    function toast(msg, kind) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.className = 'toast show' + (kind === 'error' ? ' error' : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.className = 'toast', 3200);
+    }
+
+    // ── Library ─────────────────────────────────────────────────────────
+    async function loadLibrary() {
+        try {
+            const data = await fetch('/api/holiday').then(r => r.json());
+            albums = data.albums || [];
+        } catch (e) {
+            $('albums').innerHTML = `<div class="empty"><h2>Couldn't load the library</h2>Check that the server is running.</div>`;
+            return;
+        }
+        render();
+        // A status poll that landed before the library loaded couldn't match
+        // the album for its art; force the next poll to re-match.
+        lastStatusKey = '';
+        pollStatus();
+    }
+
+    const kept = a => a.tracks.filter(t => !t.excluded).length;
+
+    function updateCount() {
+        const total = albums.reduce((n, a) => n + a.tracks.length, 0);
+        const k = albums.reduce((n, a) => n + kept(a), 0);
+        const ka = mainAlbums().filter(a => kept(a) > 0).length;
+        // Play time of the ticked songs; omitted until the scan has read durations.
+        const secs = albums.reduce((n, a) =>
+            n + a.tracks.reduce((m, t) => m + (t.excluded ? 0 : (t.duration || 0)), 0), 0);
+        const mins = Math.round(secs / 60), h = Math.floor(mins / 60), m = mins % 60;
+        const length = secs ? ` &middot; ${h ? h + ' hr ' : ''}${m} min` : '';
+        $('count').innerHTML = total
+            ? `<b>${k}</b> of ${total} songs &middot; ${ka} album${ka === 1 ? '' : 's'}${length}`
+            : 'No holiday albums found';
+        $('playMix').disabled = k === 0;
+    }
+
+    function hl(text) {
+        const s = esc(text);
+        if (!searchTerm) return s;
+        const i = s.toLowerCase().indexOf(esc(searchTerm).toLowerCase());
+        if (i < 0) return s;
+        const n = esc(searchTerm).length;
+        return s.slice(0, i) + '<mark>' + s.slice(i, i + n) + '</mark>' + s.slice(i + n);
+    }
+
+    function render() {
+        updateCount();
+        const term = searchTerm.toLowerCase();
+        const el = $('albums');
+        if (!albums.length) {
+            el.innerHTML = `<div class="empty"><h2>No holiday albums yet</h2>
+                Albums with a Christmas / Holiday genre, or "Christmas" in the title, show up here after a scan.</div>`;
+            return;
+        }
+        const html = [];
+        for (const a of albums) {
+            if (a.stray) continue;
+            const k = kept(a);
+            if (hideOff && k === 0) continue;
+            const albumHit = term && ((a.title || '').toLowerCase().includes(term) ||
+                                      (a.artist || '').toLowerCase().includes(term));
+            const tracks = term && !albumHit
+                ? a.tracks.filter(t => (t.title || '').toLowerCase().includes(term))
+                : a.tracks;
+            if (term && !albumHit && !tracks.length) continue;
+            const open = openIds.has(a.id) || (term && !albumHit);
+            const n = a.tracks.length;
+            const multiDisc = new Set(a.tracks.map(t => t.disc_number || 0)).size > 1;
+            html.push(`
+            <div class="album ${open ? 'open' : ''} ${k === 0 ? 'none-kept' : ''}" data-id="${a.id}">
+                <div class="album-head" onclick="toggleOpen(${a.id}, event)">
+                    <label class="cb" onclick="event.stopPropagation()" title="${k === n ? 'Skip whole album' : 'Include whole album'}">
+                        <input type="checkbox" ${k === n ? 'checked' : ''} data-album-cb="${a.id}"
+                               onchange="setAlbum(${a.id}, this.checked)" aria-label="Include ${esc(a.title)}">
+                        <span></span>
+                    </label>
+                    <img class="art" data-art="${a.id}" alt="" loading="lazy">
+                    <div class="album-meta">
+                        <div class="album-title">${hl(a.title)}</div>
+                        <div class="album-artist">${hl(a.artist || 'Unknown artist')}${a.year ? ' &middot; ' + a.year : ''}</div>
+                    </div>
+                    <span class="kept-badge ${k > 0 && k < n ? 'partial' : ''}">${k}/${n}</span>
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+                </div>
+                <div class="tracks">${tracks.map(t => `
+                    <label class="track ${t.excluded ? 'off' : ''} ${t.id === nowTrackId ? 'now' : ''}">
+                        <span class="cb"><input type="checkbox" ${t.excluded ? '' : 'checked'}
+                            onchange="setTrack(${a.id}, ${t.id}, this.checked)"><span></span></span>
+                        <span class="num">${multiDisc && t.disc_number ? t.disc_number + '-' : ''}${t.track_number || ''}</span>
+                        <span class="ttl">${hl(t.title)}</span>
+                    </label>`).join('')}
+                </div>
+            </div>`);
+        }
+        // Holiday songs found on other albums: one flat row per song.
+        const strayRows = [];
+        for (const a of albums) {
+            if (!a.stray) continue;
+            const albumHit = term && ((a.title || '').toLowerCase().includes(term) ||
+                                      (a.artist || '').toLowerCase().includes(term));
+            for (const t of a.tracks) {
+                if (hideOff && t.excluded) continue;
+                if (term && !albumHit && !(t.title || '').toLowerCase().includes(term)) continue;
+                strayRows.push(`
+                <label class="stray-row ${t.excluded ? 'off' : ''} ${t.id === nowTrackId ? 'now' : ''}">
+                    <span class="cb"><input type="checkbox" ${t.excluded ? '' : 'checked'}
+                        onchange="setTrack(${a.id}, ${t.id}, this.checked)"
+                        aria-label="Include ${esc(t.title)}"><span></span></span>
+                    <img class="art" data-art="${a.id}" alt="" loading="lazy">
+                    <span class="album-meta">
+                        <span class="album-title ttl">${hl(t.title)}</span>
+                        <span class="album-artist">${hl(a.artist || 'Unknown artist')} &middot; ${hl(a.title)}</span>
+                    </span>
+                </label>`);
+            }
+        }
+        if (strayRows.length) {
+            html.push(`<h2 class="section-head">From other albums</h2>
+                       <div class="album stray-list">${strayRows.join('')}</div>`);
+        }
+        el.innerHTML = html.join('') || `<div class="empty"><h2>Nothing matches</h2>Try another search.</div>`;
+        // Tri-state can only be set from JS
+        el.querySelectorAll('[data-album-cb]').forEach(cb => {
+            const a = albums.find(x => x.id === +cb.dataset.albumCb);
+            const k = kept(a);
+            cb.indeterminate = k > 0 && k < a.tracks.length;
+        });
+        observeArt();
+    }
+
+    // Lazy art: fetch per album when its row scrolls near the viewport
+    const artObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+        for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            artObserver.unobserve(e.target);
+            loadArt(+e.target.dataset.art).then(b => { if (b) e.target.src = artSrc(b); });
+        }
+    }, { rootMargin: '300px' }) : null;
+
+    function observeArt() {
+        document.querySelectorAll('img[data-art]').forEach(img => {
+            const id = +img.dataset.art;
+            if (artCache[id]) img.src = artSrc(artCache[id]);
+            else if (artCache[id] === undefined) {
+                if (artObserver) artObserver.observe(img);
+                else loadArt(id).then(b => { if (b) img.src = artSrc(b); });
+            }
+        });
+    }
+
+    const artPending = {};
+    function loadArt(id) {
+        if (artCache[id] !== undefined) return Promise.resolve(artCache[id]);
+        if (!artPending[id]) {
+            artPending[id] = fetch(`/api/albums/${id}/art`).then(r => r.json())
+                .then(d => (artCache[id] = d.cover_art || ''))
+                .catch(() => '');
+        }
+        return artPending[id];
+    }
+
+    function toggleOpen(id, ev) {
+        if (openIds.has(id)) openIds.delete(id); else openIds.add(id);
+        const card = document.querySelector(`.album[data-id="${id}"]`);
+        if (card) card.classList.toggle('open', openIds.has(id));
+        syncExpandBtn();
+    }
+    const mainAlbums = () => albums.filter(a => !a.stray);
+    function toggleAll() {
+        const main = mainAlbums();
+        if (openIds.size === main.length) openIds.clear();
+        else main.forEach(a => openIds.add(a.id));
+        syncExpandBtn();
+        render();
+    }
+    function syncExpandBtn() {
+        const n = mainAlbums().length;
+        $('expandBtn').textContent = openIds.size === n && n ? 'Collapse all' : 'Expand all';
+    }
+    function toggleHideOff() {
+        hideOff = !hideOff;
+        $('hideOffBtn').classList.toggle('on', hideOff);
+        render();
+    }
+
+    let searchTimer;
+    function onSearch() {
+        clearTimeout(searchTimer);
+        $('searchClear').classList.toggle('show', !!$('search').value);
+        searchTimer = setTimeout(() => { searchTerm = $('search').value.trim(); render(); }, 120);
+    }
+    function clearSearch() {
+        $('search').value = '';
+        searchTerm = '';
+        $('searchClear').classList.remove('show');
+        render();
+    }
+
+    // ── Winnowing (optimistic, reverted on failure) ─────────────────────
+    async function sendExclude(paths, excluded) {
+        const res = await fetch('/api/holiday/exclude', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ paths, excluded })
+        });
+        if (!res.ok) throw new Error('save failed');
+    }
+
+    async function setTrack(albumId, trackId, on) {
+        const a = albums.find(x => x.id === albumId);
+        const t = a && a.tracks.find(x => x.id === trackId);
+        if (!t) return;
+        t.excluded = !on;
+        render();
+        try { await sendExclude([t.path], !on); }
+        catch (e) { t.excluded = on; render(); toast("Couldn't save that change", 'error'); }
+    }
+
+    async function setAlbum(albumId, on) {
+        const a = albums.find(x => x.id === albumId);
+        if (!a) return;
+        const changed = a.tracks.filter(t => t.excluded === on);
+        changed.forEach(t => t.excluded = !on);
+        render();
+        try { await sendExclude(changed.map(t => t.path), !on); }
+        catch (e) { changed.forEach(t => t.excluded = on); render(); toast("Couldn't save that change", 'error'); }
+    }
+
+    // ── Speakers ────────────────────────────────────────────────────────
+    function deviceLabel() {
+        const ua = navigator.userAgent, pl = navigator.platform || '';
+        if (/iPad/.test(ua) || (pl === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'This iPad';
+        if (/iPhone/.test(ua)) return 'This iPhone';
+        if (/Android/.test(ua)) return 'This Android';
+        if (/Mac/.test(pl)) return 'This Mac';
+        return 'This device';
+    }
+
+    async function loadSpeakers() {
+        const sel = $('speaker');
+        try { speakers = await fetch('/api/speakers').then(r => r.json()); }
+        catch (e) { speakers = []; }
+        const current = speakers.find(s => s.selected);
+        // Compact "Living Room +2" like the main page; full name on hover.
+        const short = l => { const p = (l || '').split(' + '); return p.length > 1 ? `${p[0]} +${p.length - 1}` : l; };
+        sel.innerHTML = speakers.map(s =>
+            `<option value="${esc(s.coordinator_ip)}" title="${esc(s.label)}">${esc(short(s.label))}</option>`).join('') +
+            `<option value="__local__">${deviceLabel()}</option>`;
+        if (isLocal || !speakers.length) {
+            sel.value = '__local__';
+            // Discovery finding nothing is a fallback, not a choice — don't persist it.
+            if (!isLocal) setLocal(true, false);
+        } else if (current) {
+            sel.value = current.coordinator_ip;
+        }
+    }
+
+    function setLocal(on, persist = true) {
+        isLocal = on;
+        if (persist) store('holidayLocal', on ? '1' : '');
+        if (!on && audio) { audio.pause(); }
+        isPlaying = false;
+        updatePP();
+        $('npTitle').textContent = ''; $('npSub').textContent = '';
+        $('npArt').style.visibility = 'hidden';
+        nowTrackId = null;
+        syncVolume();
+    }
+
+    async function selectSpeaker(ip) {
+        if (ip === '__local__') { setLocal(true); return; }
+        if (isLocal) setLocal(false);
+        try {
+            await fetch('/api/speaker/select', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ip })
+            });
+            syncVolume();
+            pollStatus();
+        } catch (e) { toast("Couldn't switch speakers", 'error'); }
+    }
+
+    // ── Playback ────────────────────────────────────────────────────────
+    function keptTracks() {
+        const list = [];
+        for (const a of albums) for (const t of a.tracks)
+            if (!t.excluded) list.push({ ...t, album: a });
+        return list;
+    }
+
+    async function playMix() {
+        const btn = $('playMix');
+        if (isLocal) { localStart(); return; }
+        btn.disabled = true;
+        btn.querySelector('span').textContent = 'Starting…';
+        try {
+            const res = await fetch('/api/holiday/play', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ shuffle: shuffleOn })
+            });
+            const d = await res.json();
+            if (!res.ok) { toast(d.error || 'Playback failed', 'error'); return; }
+            isPlaying = true; updatePP();
+            toast(d.pending_albums
+                ? `Playing — adding ${d.pending_albums} more album${d.pending_albums === 1 ? '' : 's'} in the background`
+                : 'Playing');
+            setTimeout(pollStatus, 800);
+        } catch (e) { toast('Error starting playback', 'error'); }
+        finally {
+            btn.disabled = false;
+            btn.querySelector('span').textContent = 'Play';
+            updateCount();
+        }
+    }
+
+    function shuffled(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function initAudio() {
+        if (audio) return;
+        audio = new Audio();
+        audio.preload = 'auto';
+        audio.addEventListener('play',  () => { isPlaying = true;  updatePP(); });
+        audio.addEventListener('pause', () => { isPlaying = false; updatePP(); });
+        audio.addEventListener('playing', () => { errorStreak = 0; });
+        audio.addEventListener('ended', () => localGo(pos + 1));
+        audio.addEventListener('error', () => {
+            // Skip a bad file, but stop if several fail in a row (e.g. the
+            // music share isn't mounted) rather than racing through everything.
+            if (++errorStreak >= 3) {
+                toast("Couldn't load the audio files — is the music library available?", 'error');
+                errorStreak = 0;
+                isPlaying = false; updatePP();
+                return;
+            }
+            toast(`Couldn't play "${playlist[pos]?.title || 'track'}" — skipping`, 'error');
+            setTimeout(() => localGo(pos + 1), 600);
+        });
+        if ('mediaSession' in navigator) {
+            navigator.mediaSession.setActionHandler('play',          () => audio.play());
+            navigator.mediaSession.setActionHandler('pause',         () => audio.pause());
+            navigator.mediaSession.setActionHandler('nexttrack',     () => localGo(pos + 1));
+            navigator.mediaSession.setActionHandler('previoustrack', () => localPrev());
+        }
+    }
+
+    function localStart() {
+        const list = keptTracks();
+        if (!list.length) return;
+        initAudio();
+        playlist = shuffleOn ? shuffled(list) : list;
+        localGo(0);
+    }
+
+    function localGo(i) {
+        if (i < 0 || i >= playlist.length) {
+            audio && audio.pause();
+            if (i >= playlist.length) { nowTrackId = null; render(); }
+            return;
+        }
+        pos = i;
+        const t = playlist[i];
+        audio.src = `/stream/${t.id}`;
+        audio.play().catch(e => console.error('play', e));
+        showNow(t.title, `${t.album.artist || ''} — ${t.album.title}`, t.album.id);
+        nowTrackId = t.id;
+        render();
+        if ('mediaSession' in navigator) {
+            loadArt(t.album.id).then(b => {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: t.title, artist: t.album.artist || '', album: t.album.title,
+                    artwork: b ? [{ src: artSrc(b), sizes: '512x512', type: artMime(b) }] : []
+                });
+            });
+        }
+    }
+
+    function localPrev() {
+        if (audio && audio.currentTime > 3) { audio.currentTime = 0; return; }
+        localGo(Math.max(0, pos - 1));
+    }
+
+    function showNow(title, sub, albumId) {
+        $('npTitle').textContent = title || '';
+        $('npSub').textContent = sub || '';
+        const img = $('npArt');
+        if (albumId) {
+            loadArt(albumId).then(b => {
+                if (b) { img.src = artSrc(b); img.style.visibility = 'visible'; }
+                else img.style.visibility = 'hidden';
+            });
+        } else img.style.visibility = 'hidden';
+    }
+
+    function updatePP() { $('ppBtn').innerHTML = isPlaying ? ICON_PAUSE : ICON_PLAY; }
+
+    async function togglePlay() {
+        if (isLocal) {
+            if (!audio || pos < 0) { localStart(); return; }
+            audio.paused ? audio.play() : audio.pause();
+            return;
+        }
+        // Sonos: this resumes/pauses whatever is on the speaker; the gold Play button rebuilds.
+        const was = isPlaying;
+        isPlaying = !was; updatePP();
+        try {
+            const res = await fetch(was ? '/api/player/pause' : '/api/player/play', { method: 'POST' });
+            if (!res.ok) throw new Error();
+        } catch (e) { isPlaying = was; updatePP(); toast('Speaker didn\'t respond', 'error'); }
+    }
+
+    async function nextTrack() {
+        if (isLocal) { if (audio && pos >= 0) localGo(pos + 1); return; }
+        try { await fetch('/api/player/next', { method: 'POST' }); setTimeout(pollStatus, 500); } catch (e) {}
+    }
+    async function prevTrack() {
+        if (isLocal) { if (audio && pos >= 0) localPrev(); return; }
+        try { await fetch('/api/player/previous', { method: 'POST' }); setTimeout(pollStatus, 500); } catch (e) {}
+    }
+
+    async function toggleShuffle() {
+        shuffleOn = !shuffleOn;
+        store('holidayShuffle', shuffleOn ? '1' : '0');
+        updateShuffleBtn();
+        if (isLocal) {
+            // Re-order what's left, keeping the current track playing.
+            if (pos >= 0 && playlist.length) {
+                const cur = playlist[pos];
+                const rest = keptTracks().filter(t => t.id !== cur.id);
+                playlist = [cur, ...(shuffleOn ? shuffled(rest) : rest)];
+                pos = 0;
+            }
+            return;
+        }
+        try {
+            await fetch('/api/player/play_mode', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: shuffleOn ? 'SHUFFLE_NOREPEAT' : 'NORMAL' })
+            });
+        } catch (e) {}
+    }
+    function updateShuffleBtn() {
+        $('shuffleBtn').classList.toggle('on', shuffleOn);
+        $('shuffleBtn').setAttribute('aria-pressed', shuffleOn);
+    }
+
+    // ── Volume ──────────────────────────────────────────────────────────
+    let volTimer;
+    function setVolume(v) {
+        if (isLocal) { if (audio) audio.volume = v / 100; store('holidayVol', v); return; }
+        clearTimeout(volTimer);
+        volTimer = setTimeout(() => fetch('/api/player/volume', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ volume: +v })
+        }).catch(() => {}), 120);
+    }
+    async function syncVolume() {
+        if (isLocal) {
+            const v = +(load('holidayVol') || 80);
+            $('vol').value = v; if (audio) audio.volume = v / 100;
+            return;
+        }
+        try {
+            const d = await fetch('/api/player/volume').then(r => r.json());
+            if (d.volume !== undefined) $('vol').value = d.volume;
+        } catch (e) {}
+    }
+
+    // ── Sonos status poll ───────────────────────────────────────────────
+    let lastStatusKey = '';
+    async function pollStatus() {
+        if (isLocal || document.hidden) return;
+        try {
+            const s = await fetch('/api/player/status').then(r => r.json());
+            if (!s.state) return;
+            isPlaying = s.state === 'PLAYING';
+            updatePP();
+            const key = `${s.track}|${s.album}`;
+            if (key === lastStatusKey) return;
+            lastStatusKey = key;
+            const norm = x => (x || '').toLowerCase();
+            const a = albums.find(x => norm(x.title) === norm(s.album));
+            showNow(s.track, [s.artist, s.album].filter(Boolean).join(' — '), a && a.id);
+            const t = a && a.tracks.find(x => norm(x.title) === norm(s.track));
+            const id = t ? t.id : null;
+            if (id !== nowTrackId) { nowTrackId = id; render(); }
+        } catch (e) {}
+    }
+
+    document.addEventListener('keydown', e => {
+        if (e.target.matches('input[type=text], select')) return;
+        if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+        if (e.key === '/' ) { e.preventDefault(); $('search').focus(); }
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollStatus(); });
+
+    // ── Holiday lights along the player bar ─────────────────────────────
+    // A sagging wire with a bulb hanging at each low point, sized to the bar's
+    // width. Colors cycle red/gold/green/blue; each bulb twinkles on its own
+    // (pseudo-random) rhythm so the string doesn't pulse in unison.
+    function drawLights() {
+        const svg = $('lights');
+        const w = svg.clientWidth || window.innerWidth;
+        const gap = 44, top = 4, sag = 7;
+        const n = Math.ceil(w / gap) + 1;
+        const colors = ['#ff4b55', '#ffc845', '#46d877', '#4fa8ff'];
+        let wire = `M0 ${top}`;
+        let bulbs = '';
+        for (let i = 0; i < n; i++) {
+            const x0 = i * gap, mid = x0 + gap / 2;
+            wire += ` Q${mid} ${top + sag * 2} ${x0 + gap} ${top}`;
+            const y = top + sag;                 // low point of this swag
+            const c = colors[i % colors.length];
+            const r = ((i * 37) % 23) / 23;      // stable per-bulb variety
+            const dur = (2.2 + r * 2.6).toFixed(2), delay = (-r * 4).toFixed(2);
+            bulbs += `
+              <rect class="socket" x="${mid - 2.5}" y="${y - 1}" width="5" height="5.5" rx="1"/>
+              <g class="bulb" style="--dur:${dur}s;--delay:${delay}s">
+                <ellipse cx="${mid}" cy="${y + 10}" rx="9" ry="10" fill="${c}" opacity=".5" filter="url(#glow)"/>
+                <ellipse cx="${mid}" cy="${y + 10}" rx="4.4" ry="6.5" fill="${c}"/>
+                <ellipse cx="${mid - 1.4}" cy="${y + 7.5}" rx="1.1" ry="2" fill="#fff" opacity=".75"/>
+              </g>`;
+        }
+        svg.setAttribute('viewBox', `0 0 ${w} 32`);
+        svg.innerHTML = `
+            <defs><filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur stdDeviation="3"/></filter></defs>
+            <path class="wire" d="${wire}"/>${bulbs}`;
+    }
+    let lightsTimer;
+    window.addEventListener('resize', () => { clearTimeout(lightsTimer); lightsTimer = setTimeout(drawLights, 150); });
+    drawLights();
+
+    // ── Boot ────────────────────────────────────────────────────────────
+    isLocal = load('holidayLocal') === '1';
+    shuffleOn = load('holidayShuffle') !== '0';
+    updateShuffleBtn();
+    updatePP();
+    loadLibrary();
+    loadSpeakers().then(() => { syncVolume(); pollStatus(); });
+    setInterval(pollStatus, 4000);
+</script>
+</body>
+</html>
